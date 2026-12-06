@@ -61,6 +61,7 @@ Thumbs.db
 *.swp
 *.swo
 *~
+.cursor/
 
 # Jupyter
 .ipynb_checkpoints/
