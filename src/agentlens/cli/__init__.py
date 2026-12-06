@@ -1,11 +1,24 @@
 """Interactive terminal CLI."""
 
+import sys
+
+from agentlens.config import ConfigurationError, load_settings
+from agentlens.llm import ChatClient, LLMError
+
 WELCOME = "Welcome to AgentLens. Type 'exit' to quit."
 PROMPT = "> "
 
 
-def run() -> None:
-    """Print a welcome message, then echo input until the user types exit."""
+def run(client: ChatClient | None = None) -> None:
+    """Prompt for questions and print each Groq reply until the user exits."""
+    if client is None:
+        try:
+            settings = load_settings()
+        except ConfigurationError as exc:
+            print(exc, file=sys.stderr)
+            raise SystemExit(1) from exc
+        client = ChatClient(settings)
+
     print(WELCOME)
     while True:
         try:
@@ -15,4 +28,9 @@ def run() -> None:
             break
         if line.strip().lower() == "exit":
             break
-        print(line)
+        if not line.strip():
+            continue
+        try:
+            print(client.answer(line))
+        except LLMError as exc:
+            print(exc, file=sys.stderr)
