@@ -3,6 +3,7 @@
 import groq
 import httpx
 import pytest
+from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import SecretStr
 
 from agentlens.config import Settings
@@ -22,10 +23,10 @@ class _Model:
     ) -> None:
         self.result = result
         self.error = error
-        self.seen: list[str] = []
+        self.seen: list[object] = []
 
-    def invoke(self, question: str) -> object:
-        self.seen.append(question)
+    def invoke(self, model_input: object) -> object:
+        self.seen.append(model_input)
         if self.error is not None:
             raise self.error
         return self.result
@@ -109,6 +110,28 @@ def test_groq_errors_become_llm_error(error: groq.GroqError, match: str) -> None
         client.answer("hi")
 
     assert "gsk-test-secret" not in str(exc_info.value)
+
+
+def test_respond_invokes_with_the_message_list() -> None:
+    reply = AIMessage(content="four")
+    model = _Model(result=reply)
+    client = ChatClient(_settings(), chat_model=model)
+    messages = [HumanMessage(content="What is 2+2?")]
+
+    assert client.respond(messages) is reply
+    assert model.seen == [messages]
+
+
+def test_respond_maps_groq_errors() -> None:
+    error = groq.AuthenticationError(
+        "bad key",
+        response=_response(401),
+        body=None,
+    )
+    client = ChatClient(_settings(), chat_model=_Model(error=error))
+
+    with pytest.raises(LLMError, match="API key"):
+        client.respond([HumanMessage(content="hi")])
 
 
 def test_client_passes_settings_to_chat_groq(monkeypatch) -> None:

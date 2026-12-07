@@ -1,9 +1,10 @@
-"""Single-turn chat calls through LangChain's Groq client."""
+"""Groq chat calls through LangChain."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
 import groq
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_groq import ChatGroq
 
 from agentlens.config import Settings
@@ -16,8 +17,8 @@ class LLMError(Exception):
 class ChatModel(Protocol):
     """The slice of a LangChain chat model this client uses."""
 
-    def invoke(self, input: str) -> object:
-        """Return a message for one user input."""
+    def invoke(self, input: str | Sequence[BaseMessage]) -> object:
+        """Return a message for one user input or a conversation."""
 
 
 class ChatClient:
@@ -31,11 +32,21 @@ class ChatClient:
 
     def answer(self, question: str) -> str:
         """Return the model's text reply for `question`."""
+        return _message_text(self._invoke(question))
+
+    def respond(self, messages: Sequence[BaseMessage]) -> AIMessage:
+        """Return the assistant message for an existing conversation."""
+        message = self._invoke(list(messages))
+        if isinstance(message, AIMessage):
+            _message_text(message)
+            return message
+        return AIMessage(content=_message_text(message))
+
+    def _invoke(self, model_input: str | Sequence[BaseMessage]) -> object:
         try:
-            message = self._model.invoke(question)
+            return self._model.invoke(model_input)
         except groq.GroqError as exc:
             raise LLMError(_public_message(exc)) from exc
-        return _message_text(message)
 
 
 def _public_message(exc: groq.GroqError) -> str:

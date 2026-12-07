@@ -2,6 +2,7 @@
 
 import sys
 
+from agentlens.agent import Agent
 from agentlens.config import ConfigurationError, load_settings
 from agentlens.llm import ChatClient, LLMError
 
@@ -9,15 +10,15 @@ WELCOME = "Welcome to AgentLens. Type 'exit' to quit."
 PROMPT = "> "
 
 
-def run(client: ChatClient | None = None) -> None:
-    """Prompt for questions and print each Groq reply until the user exits."""
-    if client is None:
+def run(agent: Agent | None = None) -> None:
+    """Prompt for messages and print each graph reply until the user exits."""
+    if agent is None:
         try:
             settings = load_settings()
         except ConfigurationError as exc:
             print(exc, file=sys.stderr)
             raise SystemExit(1) from exc
-        client = ChatClient(settings)
+        agent = Agent(ChatClient(settings))
 
     print(WELCOME)
     while True:
@@ -31,6 +32,6 @@ def run(client: ChatClient | None = None) -> None:
         if not line.strip():
             continue
         try:
-            print(client.answer(line))
+            print(agent.send(line))
         except LLMError as exc:
             print(exc, file=sys.stderr)
